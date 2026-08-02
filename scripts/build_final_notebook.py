@@ -45,7 +45,7 @@ def main() -> None:
 
             ## AI Use Disclosure
 
-            AI assistance was used to help scaffold the project structure, refine code organization, and polish explanatory writing. The final analysis, interpretation, and submission contents should be reviewed carefully to ensure they reflect your own understanding.
+            OpenAI Codex was used to assist with repository scaffolding, portions of the Python implementation, explanatory prose, and preparation of the final paper and presentation. The analysis was executed from the project root, and the reported values were checked against the saved CSV/JSON outputs and rendered figures; AI was not used to fabricate observations, labels, citations, or model results. I remain responsible for understanding the workflow, reviewing the final submission, and presenting the work in my own words.
             """
         ),
         code(
@@ -73,7 +73,9 @@ def main() -> None:
                 configure_plotting,
                 run_kmeans_analysis,
                 save_class_distribution,
+                save_class_f1_scores,
                 save_confusion_matrix,
+                save_model_comparison,
                 save_pca_projection,
                 save_random_forest_importance,
                 train_supervised_models,
@@ -134,6 +136,8 @@ def main() -> None:
             - **Random Forest**
 
             These models span a range from linear baselines to nonlinear ensemble methods. For the unsupervised component, I use **k-means clustering** to see how well the learned feature space aligns with the known activity labels. Evaluation focuses on accuracy, macro precision, macro recall, and macro F1 for the supervised models, plus adjusted Rand index and normalized mutual information for clustering.
+
+            The implementation uses standard published algorithms through scikit-learn rather than proposing a new learning algorithm. My adaptation consists of applying consistent preprocessing, retaining the official subject-separated train/test split, comparing multiple algorithm families, and adding clustering and feature-importance analyses to interpret the feature space.
             """
         ),
         code(
@@ -153,7 +157,11 @@ def main() -> None:
 
             runs = train_supervised_models(splits.X_train, splits.y_train, splits.X_test, splits.y_test)
             comparison = build_model_comparison(runs)
-            best_run = comparison.iloc[0]["model"]
+
+            save_model_comparison(
+                comparison,
+                figure_dir / "model_comparison_macro_f1.png",
+            )
 
             comparison
             """
@@ -174,7 +182,7 @@ def main() -> None:
         ),
         code(
             """
-            save_confusion_matrix(
+            confusion_matrix_df = save_confusion_matrix(
                 splits.y_test,
                 best.predictions,
                 ACTIVITY_LABELS,
@@ -182,14 +190,22 @@ def main() -> None:
                 output_path=figure_dir / "best_model_confusion_matrix.png",
             )
 
+            class_f1 = save_class_f1_scores(
+                best.report,
+                ACTIVITY_LABELS,
+                figure_dir / "best_model_class_f1.png",
+            )
+
             display(Image(filename=str(figure_dir / "class_distribution.png")))
             display(Image(filename=str(figure_dir / "pca_activity_projection.png")))
+            display(Image(filename=str(figure_dir / "model_comparison_macro_f1.png")))
             display(Image(filename=str(figure_dir / "best_model_confusion_matrix.png")))
+            display(Image(filename=str(figure_dir / "best_model_class_f1.png")))
             """
         ),
         md(
             """
-            The confusion matrix shows that the hardest distinction is between **sitting** and **standing**, which is intuitively reasonable because those postures can create more similar sensor signatures than locomotion activities. In contrast, **walking** and **laying** are classified very reliably.
+            The confusion matrix shows that the hardest distinction is between **sitting** and **standing**: 56 of the 491 sitting windows are predicted as standing, and sitting has the lowest class recall at 0.8717. In contrast, walking and laying are classified very reliably. Macro F1 is emphasized because it gives each activity equal weight despite modest differences in class frequency.
             """
         ),
         md(
@@ -253,9 +269,56 @@ def main() -> None:
         ),
         md(
             """
-            ## 6. Conclusion
+            ## 6. Algorithm Provenance and Course Alignment
+
+            This project adapts established algorithms rather than devising a new one. Linear support vector classification follows the maximum-margin learning tradition of Cortes and Vapnik (1995), random forest follows Breiman's (2001) ensemble approach, and k-means follows the centroid-based clustering method described by MacQueen (1967); the implementations are provided by scikit-learn (Pedregosa et al., 2011). The workflow directly applies course topics in supervised classification, tree ensembles, unsupervised clustering, dimensionality reduction, model evaluation, feature importance, and the machine learning lifecycle.
+            """
+        ),
+        md(
+            """
+            ## 7. Critique and Limitations
+
+            The official split separates volunteers between training and test data, which provides a meaningful test of generalization to unseen participants. However, the dataset was collected from only 30 adults in a controlled setting with a waist-mounted Samsung Galaxy S II, so the results should not be assumed to transfer directly to free-living use, other phone locations, older populations, or clinical settings. The current comparison uses intentionally simple configurations rather than an exhaustive hyperparameter search, and LinearSVC does not produce calibrated probabilities by default. K-means is also limited by its spherical-cluster assumption and by choosing six clusters with knowledge of the number of labeled activities; its results are therefore exploratory rather than evidence of a deployable unsupervised system. Finally, impurity-based random forest importance is descriptive, not causal, and correlated engineered features can divide importance across related measurements.
+            """
+        ),
+        md(
+            """
+            ## 8. Conclusion
 
             This project shows that smartphone sensor features can classify everyday human activities with strong performance. In the current final-project pipeline, **Linear SVM** provides the strongest results with approximately **96.2% accuracy** and **0.9626 macro F1**. The unsupervised k-means analysis also reveals meaningful structure in the feature space, even though it does not perfectly match the labels. Overall, the results support the idea that lightweight smartphone-based activity recognition can be effective for wellness, rehabilitation, and health-monitoring applications.
+            """
+        ),
+        md(
+            """
+            ## 9. References
+
+            Anguita, D., Ghio, A., Oneto, L., Parra, X., & Reyes-Ortiz, J. L. (2013). A public domain dataset for human activity recognition using smartphones. *Proceedings of the 21st European Symposium on Artificial Neural Networks, Computational Intelligence and Machine Learning*, 437-442.
+
+            Breiman, L. (2001). Random forests. *Machine Learning, 45*(1), 5-32. https://doi.org/10.1023/A:1010933404324
+
+            Cortes, C., & Vapnik, V. (1995). Support-vector networks. *Machine Learning, 20*, 273-297. https://doi.org/10.1007/BF00994018
+
+            MacQueen, J. (1967). Some methods for classification and analysis of multivariate observations. In *Proceedings of the Fifth Berkeley Symposium on Mathematical Statistics and Probability* (Vol. 1, pp. 281-297). University of California Press.
+
+            Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M., & Duchesnay, E. (2011). Scikit-learn: Machine learning in Python. *Journal of Machine Learning Research, 12*, 2825-2830.
+
+            Reyes-Ortiz, J., Anguita, D., Ghio, A., Oneto, L., & Parra, X. (2013). *Human Activity Recognition Using Smartphones* [Data set]. UCI Machine Learning Repository. https://doi.org/10.24432/C54S4K
+
+            Straczkiewicz, M., James, P., & Onnela, J.-P. (2021). A systematic review of smartphone-based human activity recognition methods for health research. *npj Digital Medicine, 4*, Article 148. https://doi.org/10.1038/s41746-021-00514-4
+            """
+        ),
+        md(
+            """
+            ## Appendix A. Participant Contributions
+
+            **Tim Hays (individual project):** Selected the project topic and UCI HAR dataset; defined the research question, scope, and comparison plan; prepared the proposal and status update; directed the repository organization and deliverable requirements; reviewed the analysis outputs; and is responsible for the final submission and presentation. No additional team members participated.
+            """
+        ),
+        md(
+            """
+            ## Appendix B. Detailed AI Assistance Disclosure
+
+            OpenAI Codex assisted with repository organization, drafting and revising portions of the Python code, producing initial explanatory prose, formatting APA-style deliverables, and generating the PowerPoint structure and speaker notes. I supplied the project topic, assignment requirements, repository destination, and decisions about dataset storage and submission scope. The code was executed against the official UCI archive, and the notebook, tabular outputs, and figures were rerun and checked for consistency. AI suggestions were treated as drafts and implementation support; responsibility for understanding the algorithms, verifying the final files, disclosing the assistance, and presenting the work remains with me.
             """
         ),
     ]

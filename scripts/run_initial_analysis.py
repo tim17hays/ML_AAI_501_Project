@@ -22,7 +22,9 @@ from har_project.analysis import (  # noqa: E402
     configure_plotting,
     run_kmeans_analysis,
     save_class_distribution,
+    save_class_f1_scores,
     save_confusion_matrix,
+    save_model_comparison,
     save_pca_projection,
     save_random_forest_importance,
     train_supervised_models,
@@ -113,16 +115,27 @@ def main() -> None:
     runs = train_supervised_models(splits.X_train, splits.y_train, splits.X_test, splits.y_test)
     model_comparison = build_model_comparison(runs)
     model_comparison.to_csv(output_dir / "model_comparison.csv", index=False)
+    save_model_comparison(
+        model_comparison,
+        figure_dir / "model_comparison_macro_f1.png",
+    )
 
     best_run = max(runs, key=lambda run: run.metrics["macro_f1"])
     best_run.report.to_csv(output_dir / "best_model_classification_report.csv")
-    save_confusion_matrix(
+    confusion_matrix_df = save_confusion_matrix(
         splits.y_test,
         best_run.predictions,
         ACTIVITY_LABELS,
         title=f"{best_run.name} Confusion Matrix",
         output_path=figure_dir / "best_model_confusion_matrix.png",
     )
+    confusion_matrix_df.to_csv(output_dir / "best_model_confusion_matrix.csv")
+    class_f1 = save_class_f1_scores(
+        best_run.report,
+        ACTIVITY_LABELS,
+        figure_dir / "best_model_class_f1.png",
+    )
+    class_f1.to_csv(output_dir / "best_model_class_f1.csv", index=False)
 
     feature_importance = save_random_forest_importance(
         runs,

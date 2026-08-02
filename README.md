@@ -2,101 +2,94 @@
 
 ## Human Activity Recognition From Smartphone Sensor Data
 
-This project studies whether smartphone accelerometer and gyroscope features can accurately classify daily activities from the UCI Human Activity Recognition Using Smartphones dataset. It combines supervised learning for multiclass prediction with an unsupervised clustering component so the final project addresses both classification and structure discovery.
+This individual project studies whether smartphone accelerometer and gyroscope features can classify six daily activities in the UCI Human Activity Recognition Using Smartphones dataset. It combines supervised classification, unsupervised clustering, dimensionality reduction, error analysis, and feature interpretation in one reproducible workflow.
 
-## Current Scope
+## Submission Package
 
-The project currently includes:
+- `reports/har_final_project_paper.docx`: APA 7-style final paper
+- `reports/har_final_project_paper.pdf`: PDF version of the final paper
+- `presentation/har_final_project_presentation.pptx`: 16-slide presentation deck with speaker notes
+- `presentation/har_presentation_script.md`: timed 23-27 minute narration script and source list
+- `notebooks/har_final_report.ipynb`: executed analysis notebook with code, visuals, results, references, contributions, and AI disclosure
+- `data/sample/har_sample.csv`: deterministic tracked sample with 60 rows and all feature columns
 
-- cached download of the official UCI HAR dataset for local reruns
-- a tracked sample dataset for lightweight inspection and smoke tests
-- reproducible loading of the train/test splits and metadata
-- exploratory outputs for class balance and a PCA projection
-- supervised model comparison across logistic regression, linear SVM, and random forest
-- unsupervised clustering with k-means and external validation metrics
-- saved figures, metrics tables, and a written summary
-- a final notebook report that explains the problem, methods, results, and interpretation
+The remaining submission step is personal: record the 20-30 minute presentation, upload it to YouTube or Vimeo, and replace the recording-link note on slide 1 with the final URL.
 
 ## Project Structure
 
 ```text
 ML_AAI_501_Project/
 ├── data/
-│   ├── raw/
-│   └── sample/
+│   ├── raw/                 # ignored local cache of the official archive
+│   └── sample/              # tracked sample for inspection
 ├── notebooks/
 │   └── har_final_report.ipynb
 ├── outputs/
-│   └── figures/
+│   ├── figures/
+│   └── model and clustering metrics
+├── presentation/
+│   ├── har_final_project_presentation.pptx
+│   └── har_presentation_script.md
+├── reports/
+│   ├── har_final_project_paper.docx
+│   └── har_final_project_paper.pdf
 ├── scripts/
 │   ├── build_final_notebook.py
+│   ├── build_final_paper.py
+│   ├── build_final_presentation.mjs
 │   ├── create_sample_dataset.py
 │   └── run_initial_analysis.py
-├── src/
-│   └── har_project/
-│       ├── analysis.py
-│       ├── data.py
-│       └── __init__.py
-├── .gitignore
+├── src/har_project/
 ├── README.md
 └── requirements.txt
 ```
 
 ## Dataset
 
-- Source: UCI Machine Learning Repository
-- Dataset: Human Activity Recognition Using Smartphones
-- Instances: 10,299
-- Features: 561 engineered time- and frequency-domain features
-- Activities: walking, walking upstairs, walking downstairs, sitting, standing, laying
+The UCI dataset contains 10,299 labeled observation windows, 561 engineered time- and frequency-domain features, and six activities: walking, walking upstairs, walking downstairs, sitting, standing, and laying. The official train/test split separates participants so the supervised evaluation measures generalization to unseen people.
 
-The project uses two dataset layers:
+- `data/raw/uci_har_outer.zip`: local full-dataset cache, intentionally ignored by Git
+- `data/sample/har_sample.csv`: tracked sample from both official splits
 
-- `data/raw/uci_har_outer.zip`: locally cached full dataset archive for reruns, ignored by Git
-- `data/sample/har_sample.csv`: tracked sample subset with 60 rows and all feature columns
+Source: [UCI Human Activity Recognition Using Smartphones](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones)
 
-## How To Run
+## Setup And Reproduction
 
-From the project root:
+Create and activate a Python environment, install the declared dependencies, and run from the repository root:
 
 ```bash
+python3 -m pip install -r requirements.txt
 python3 scripts/run_initial_analysis.py
+jupyter nbconvert --to notebook --execute --inplace notebooks/har_final_report.ipynb
 ```
 
-This will:
+The first command-line analysis run downloads the official archive only when the ignored local cache is absent. It trains logistic regression, linear SVM, and random forest models; runs k-means and PCA; and regenerates the CSV, JSON, Markdown, and PNG outputs.
 
-1. download and cache the official dataset under `data/raw/` if it is not already present
-2. train the initial supervised models
-3. run the unsupervised clustering analysis
-4. save figures and metrics under `outputs/`
-
-To rebuild the tracked sample dataset:
+Optional source-artifact rebuilds:
 
 ```bash
 python3 scripts/create_sample_dataset.py
-```
-
-To rebuild the final notebook skeleton:
-
-```bash
 python3 scripts/build_final_notebook.py
+python3 scripts/build_final_paper.py
 ```
 
-## Outputs
+The committed notebook is already executed, and the committed Word, PDF, and PowerPoint files are the submission-ready rendered artifacts. The presentation source builder uses the OpenAI artifact-tool runtime; graders do not need that runtime to open or evaluate the included `.pptx`.
 
-The main generated artifacts are:
+## Results
+
+The linear SVM is the strongest tested classifier with 0.9620 accuracy and 0.9626 macro F1. Logistic regression reaches 0.9544 macro F1, while random forest reaches 0.9263. The main supervised error is sitting predicted as standing, and k-means shows meaningful but incomplete agreement with the labels with an adjusted Rand index of 0.4192.
+
+Primary generated outputs include:
 
 - `outputs/model_comparison.csv`
 - `outputs/best_model_classification_report.csv`
+- `outputs/best_model_confusion_matrix.csv`
+- `outputs/best_model_class_f1.csv`
 - `outputs/kmeans_metrics.json`
+- `outputs/random_forest_feature_importance.csv`
 - `outputs/summary.md`
-- `notebooks/har_final_report.ipynb`
-- `outputs/figures/class_distribution.png`
-- `outputs/figures/pca_activity_projection.png`
-- `outputs/figures/best_model_confusion_matrix.png`
-- `outputs/figures/kmeans_pca_clusters.png`
-- `outputs/figures/random_forest_feature_importance.png`
+- all charts under `outputs/figures/`
 
 ## AI Use Disclosure
 
-AI assistance was used to help scaffold the repository structure, draft analysis code, and organize the initial workflow. All code and project direction should be reviewed and understood before submission.
+OpenAI Codex assisted with repository scaffolding, drafting and revising portions of the Python analysis code and explanatory prose, APA document formatting, and presentation layout and speaker-note organization. The official UCI archive and labels were not generated or altered by AI, and all reported metrics and figures were produced by executing the repository code against that dataset. The analysis was rerun, outputs were cross-checked across the notebook, paper, and slides, citations were checked against their source pages, and the project author remains responsible for understanding, validating, presenting, and submitting the work.

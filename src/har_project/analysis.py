@@ -19,6 +19,7 @@ from sklearn.metrics import (
     adjusted_rand_score,
     classification_report,
     completeness_score,
+    confusion_matrix,
     f1_score,
     homogeneity_score,
     normalized_mutual_info_score,
@@ -172,13 +173,38 @@ def build_model_comparison(runs: list[SupervisedRun]) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values("macro_f1", ascending=False).reset_index(drop=True)
 
 
+def save_model_comparison(
+    comparison: pd.DataFrame,
+    output_path: Path,
+) -> None:
+    plot_df = comparison.sort_values("macro_f1", ascending=True)
+    plt.figure(figsize=(10, 5.5))
+    ax = sns.barplot(
+        data=plot_df,
+        x="macro_f1",
+        y="model",
+        hue="model",
+        palette="crest",
+        legend=False,
+    )
+    ax.set_title("Supervised Model Comparison")
+    ax.set_xlabel("Macro F1")
+    ax.set_ylabel("")
+    ax.set_xlim(0.88, 0.98)
+    for container in ax.containers:
+        ax.bar_label(container, fmt="%.4f", padding=4)
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=200)
+    plt.close()
+
+
 def save_confusion_matrix(
     y_true: pd.Series,
     y_pred: pd.Series,
     activity_labels: dict[int, str],
     title: str,
     output_path: Path,
-) -> None:
+) -> pd.DataFrame:
     labels = list(activity_labels.keys())
     display_labels = [activity_labels[label] for label in labels]
 
@@ -197,6 +223,41 @@ def save_confusion_matrix(
     plt.tight_layout()
     plt.savefig(output_path, dpi=200)
     plt.close()
+
+    matrix = confusion_matrix(y_true, y_pred, labels=labels)
+    return pd.DataFrame(matrix, index=display_labels, columns=display_labels)
+
+
+def save_class_f1_scores(
+    report: pd.DataFrame,
+    activity_labels: dict[int, str],
+    output_path: Path,
+) -> pd.DataFrame:
+    class_rows = [str(label) for label in activity_labels]
+    class_f1 = report.loc[class_rows, ["f1-score"]].copy()
+    class_f1["activity"] = [activity_labels[int(label)] for label in class_f1.index]
+    class_f1 = class_f1.sort_values("f1-score", ascending=True)
+
+    plt.figure(figsize=(10, 5.5))
+    ax = sns.barplot(
+        data=class_f1,
+        x="f1-score",
+        y="activity",
+        hue="activity",
+        palette="flare",
+        legend=False,
+    )
+    ax.set_title("Linear SVM F1 Score by Activity")
+    ax.set_xlabel("F1 Score")
+    ax.set_ylabel("")
+    ax.set_xlim(0.88, 1.01)
+    for container in ax.containers:
+        ax.bar_label(container, fmt="%.4f", padding=4)
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=200)
+    plt.close()
+
+    return class_f1.sort_values("f1-score", ascending=False).reset_index(drop=True)
 
 
 def save_random_forest_importance(
