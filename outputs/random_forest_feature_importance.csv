@@ -1,0 +1,16 @@
+feature,importance
+tGravityAcc-mean()-X,0.03458231403404962
+tGravityAcc-min()-X,0.030738012819057144
+"angle(X,gravityMean)",0.02943699735547958
+tGravityAcc-mean()-Y,0.02939645505959133
+tGravityAcc-energy()-X,0.026153448786893154
+tGravityAcc-min()-Y,0.024306089730725594
+tGravityAcc-max()-Y,0.02412402029038578
+"angle(Y,gravityMean)",0.022874857853071938
+tGravityAcc-max()-X,0.020275768567390214
+tGravityAcc-energy()-Y,0.015607993749091626
+tGravityAccMag-std(),0.013316768984385345
+"fBodyAccJerk-bandsEnergy()-1,16",0.011542279648446148
+"tGravityAcc-arCoeff()-Z,2",0.010453769308012166
+tGravityAcc-min()-Z,0.009961588202344026
+tGravityAcc-mean()-Z,0.009481780223064543

@@ -1,0 +1,161 @@
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+MPL_DIR = Path(tempfile.gettempdir()) / "ml_aai_501_project_matplotlib"
+MPL_DIR.mkdir(parents=True, exist_ok=True)
+os.environ.setdefault("MPLCONFIGDIR", str(MPL_DIR))
+
+SRC_DIR = ROOT / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from har_project.analysis import (  # noqa: E402
+    build_model_comparison,
+    configure_plotting,
+    run_kmeans_analysis,
+    save_class_distribution,
+    save_confusion_matrix,
+    save_pca_projection,
+    save_random_forest_importance,
+    train_supervised_models,
+)
+from har_project.data import ACTIVITY_LABELS, load_har_splits  # noqa: E402
+
+
+def ensure_output_dirs() -> tuple[Path, Path]:
+    output_dir = ROOT / "outputs"
+    figure_dir = output_dir / "figures"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    figure_dir.mkdir(parents=True, exist_ok=True)
+    return output_dir, figure_dir
+
+
+def write_summary(
+    output_path: Path,
+    model_comparison: pd.DataFrame,
+    best_model_name: str,
+    kmeans_metrics: dict[str, float],
+    feature_importance: pd.DataFrame,
+    dataset_shape: tuple[int, int],
+) -> None:
+    rounded = model_comparison.copy()
+    for column in ["accuracy", "macro_precision", "macro_recall", "macro_f1"]:
+        rounded[column] = rounded[column].map(lambda value: f"{value:.4f}")
+    header = "| " + " | ".join(rounded.columns) + " |"
+    separator = "| " + " | ".join(["---"] * len(rounded.columns)) + " |"
+    rows = [
+        "| " + " | ".join(str(row[column]) for column in rounded.columns) + " |"
+        for _, row in rounded.iterrows()
+    ]
+    metrics_md = "\n".join([header, separator, *rows])
+    top_features = ", ".join(feature_importance["feature"].head(5).tolist())
+    kmeans_lines = "\n".join(
+        f"- {name.replace('_', ' ').title()}: {value:.4f}" for name, value in kmeans_metrics.items()
+    )
+
+    summary = f"""# HAR Project Summary
+
+## Dataset
+
+- Combined observations: {dataset_shape[0]}
+- Engineered features: {dataset_shape[1]}
+- Activity classes: {len(ACTIVITY_LABELS)}
+
+## Supervised Model Comparison
+
+Best model by macro F1: **{best_model_name}**
+
+{metrics_md}
+
+## Unsupervised K-Means Metrics
+
+{kmeans_lines}
+
+## Early Interpretation Notes
+
+- The best-performing supervised model in this configuration was **{best_model_name}**.
+- The clustering results provide an additional check on whether the feature space naturally separates the labeled activities.
+- The most influential random forest features in this run included: {top_features}.
+- Further extensions could include hyperparameter tuning or deeper error analysis, but the current workflow already provides a reproducible supervised and unsupervised baseline.
+"""
+
+    output_path.write_text(summary, encoding="utf-8")
+
+
+def main() -> None:
+    configure_plotting()
+    output_dir, figure_dir = ensure_output_dirs()
+
+    splits = load_har_splits(ROOT)
+    feature_names = splits.X_train.columns.tolist()
+
+    save_class_distribution(
+        splits.y_train,
+        splits.y_test,
+        ACTIVITY_LABELS,
+        figure_dir / "class_distribution.png",
+    )
+    save_pca_projection(
+        splits.X_all,
+        splits.y_all,
+        ACTIVITY_LABELS,
+        figure_dir / "pca_activity_projection.png",
+    )
+
+    runs = train_supervised_models(splits.X_train, splits.y_train, splits.X_test, splits.y_test)
+    model_comparison = build_model_comparison(runs)
+    model_comparison.to_csv(output_dir / "model_comparison.csv", index=False)
+
+    best_run = max(runs, key=lambda run: run.metrics["macro_f1"])
+    best_run.report.to_csv(output_dir / "best_model_classification_report.csv")
+    save_confusion_matrix(
+        splits.y_test,
+        best_run.predictions,
+        ACTIVITY_LABELS,
+        title=f"{best_run.name} Confusion Matrix",
+        output_path=figure_dir / "best_model_confusion_matrix.png",
+    )
+
+    feature_importance = save_random_forest_importance(
+        runs,
+        feature_names,
+        figure_dir / "random_forest_feature_importance.png",
+    )
+    feature_importance.to_csv(output_dir / "random_forest_feature_importance.csv", index=False)
+
+    kmeans_metrics = run_kmeans_analysis(
+        splits.X_all,
+        splits.y_all,
+        ACTIVITY_LABELS,
+        figure_dir / "kmeans_pca_clusters.png",
+    )
+    (output_dir / "kmeans_metrics.json").write_text(
+        json.dumps(kmeans_metrics, indent=2),
+        encoding="utf-8",
+    )
+
+    write_summary(
+        output_path=output_dir / "summary.md",
+        model_comparison=model_comparison,
+        best_model_name=best_run.name,
+        kmeans_metrics=kmeans_metrics,
+        feature_importance=feature_importance,
+        dataset_shape=splits.X_all.shape,
+    )
+
+    print("Initial HAR analysis complete.")
+    print(model_comparison.to_string(index=False))
+    print(f"Best model: {best_run.name}")
+    print(json.dumps(kmeans_metrics, indent=2))
+
+
+if __name__ == "__main__":
+    main()
