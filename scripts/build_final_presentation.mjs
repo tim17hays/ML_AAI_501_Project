@@ -164,7 +164,6 @@ async function buildDeck() {
     addText(slide, "cover-result-label", "best macro F1\nTuned LinearSVC", { left: 972, top: 310, width: 260, height: 90 }, { fontSize: 24, color: WHITE, alignment: "center" });
     addText(slide, "cover-author", "Tim Hays | University of San Diego", { left: 50, top: 566, width: 700, height: 34 }, { fontSize: 20 });
     addText(slide, "cover-repo", REPO_URL, { left: 50, top: 612, width: 710, height: 28 }, { fontSize: 16, color: BLUE });
-    addText(slide, "cover-recording", "Recording link: add final YouTube or Vimeo URL after recording", { left: 50, top: 652, width: 820, height: 24 }, { fontSize: 14, color: MUTED });
     const script = "I am presenting my AAI 501 final project on human activity recognition from smartphone sensor data. The central question is whether accelerometer and gyroscope features from a consumer phone can identify six common activities: walking, walking upstairs, walking downstairs, sitting, standing, and lying. I built a reproducible comparison that combines supervised classification, participant-grouped hyperparameter tuning, unsupervised clustering, and feature interpretation. The strongest model is a tuned linear support vector classifier with C equal to 0.1 and a macro F1 score of 0.9629 on the untouched official test participants. During the presentation I will explain the tuning design, why the gain is small but credible, where the model still fails, what clustering contributes, and why the benchmark should not be confused with clinical readiness. The complete code, sample data, figures, notebook, and written report are available in the GitHub repository shown on this slide.";
     const sources = [REPO_URL];
     setNotes(slide, "1:15", script, sources);
@@ -452,7 +451,7 @@ async function buildDeck() {
     "",
     "Estimated delivery time: 23-27 minutes at a natural pace, including brief pauses.",
     "",
-    "Replace the recording-link note on slide 1 after uploading the final recording.",
+    "Add the final recording URL to slide 1 after uploading the final recording.",
     "",
     ...scriptEntries.flatMap((entry) => [
       `## Slide ${entry.number}: ${entry.title}`,

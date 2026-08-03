@@ -2,7 +2,7 @@
 
 Estimated delivery time: 23-27 minutes at a natural pace, including brief pauses.
 
-Replace the recording-link note on slide 1 after uploading the final recording.
+Add the final recording URL to slide 1 after uploading the final recording.
 
 ## Slide 1: Human Activity Recognition
 
