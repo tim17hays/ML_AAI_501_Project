@@ -532,10 +532,6 @@ def build_paper() -> None:
     )
     add_body_paragraph(
         doc,
-        "The implementation has several strengths. It preserves the official participant split, keeps participants intact during validation, places scaling inside model pipelines so it is refit within each fold, fixes random seeds, saves both tabular metrics and figures, separates loading from analysis code, caches the official archive, and includes a tracked sample for lightweight review. A grader can reproduce the workflow from the project root with one command. The repository also documents the file structure, dependencies, data storage decision, and AI assistance.",
-    )
-    add_body_paragraph(
-        doc,
         "Important limitations remain. The 30 volunteers represent a small and relatively young sample, the activities were scripted, the phone was fixed at the waist, and the model does not encounter transitions, missing windows, arbitrary phone orientations, or daily-life sensor noise. Performance may decline for older adults, people with mobility impairments, different devices, or phones carried in a hand, pocket, or bag. The tuning search covers one parameter and four values for each of two linear models; it does not tune the random forest, use repeated grouped folds, or nest model-family selection inside an outer validation loop. LinearSVC lacks calibrated probabilities, and no latency, memory, battery, fairness, or privacy measurements were collected.",
     )
     add_body_paragraph(
@@ -571,7 +567,7 @@ def build_paper() -> None:
     set_run_font(subtitle.add_run("AI Assistance Disclosure"), bold=True)
     add_body_paragraph(
         doc,
-        "OpenAI Codex was used to assist with repository scaffolding, drafting and revising portions of the Python code, organizing the machine learning workflow, producing initial explanatory prose, formatting this APA-style paper, and generating the PowerPoint structure and speaker notes. I supplied the project topic, assignment criteria, repository destination, and decisions about data storage and final scope. The analysis was executed against the official UCI archive, and reported values were checked against the saved CSV and JSON outputs, the executed Jupyter notebook, and the rendered figures. AI was not used to fabricate observations, labels, references, or model results. AI outputs were treated as drafts and implementation support; responsibility for understanding the methods, checking the final submission, disclosing the assistance, and presenting the work in my own words remains with me.",
+        "OpenAI Codex was used to assist with repository scaffolding, drafting and revising portions of the Python code, organizing the machine learning workflow, producing initial explanatory prose, formatting this APA-style paper, and generating the PowerPoint structure and speaker notes. I supplied the project topic, assignment criteria, repository destination, and decisions about data storage and final scope. The analysis was executed against the official UCI archive, and reported values were checked against the saved CSV and JSON outputs, the executed Jupyter notebook, and the rendered figures. AI was not used to fabricate observations, labels, references, or model results. I outputs were treated as drafts and implementation support; responsibility for understanding the methods, checking the final submission, disclosing the assistance, and presenting the work in my own words were all my responsibility.",
         indent=False,
     )
 
