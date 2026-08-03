@@ -27,7 +27,9 @@ from har_project.analysis import (  # noqa: E402
     save_model_comparison,
     save_pca_projection,
     save_random_forest_importance,
+    save_tuning_curve,
     train_supervised_models,
+    tune_linear_models,
 )
 from har_project.data import ACTIVITY_LABELS, load_har_splits  # noqa: E402
 
@@ -42,13 +44,14 @@ def ensure_output_dirs() -> tuple[Path, Path]:
 
 def write_summary(
     output_path: Path,
-    model_comparison: pd.DataFrame,
-    best_model_name: str,
+    tuned_comparison: pd.DataFrame,
+    tuning_results: pd.DataFrame,
+    final_model_name: str,
     kmeans_metrics: dict[str, float],
     feature_importance: pd.DataFrame,
     dataset_shape: tuple[int, int],
 ) -> None:
-    rounded = model_comparison.copy()
+    rounded = tuned_comparison.copy()
     for column in ["accuracy", "macro_precision", "macro_recall", "macro_f1"]:
         rounded[column] = rounded[column].map(lambda value: f"{value:.4f}")
     header = "| " + " | ".join(rounded.columns) + " |"
@@ -62,6 +65,14 @@ def write_summary(
     kmeans_lines = "\n".join(
         f"- {name.replace('_', ' ').title()}: {value:.4f}" for name, value in kmeans_metrics.items()
     )
+    selected_settings = tuning_results[tuning_results["selected"]].sort_values(
+        "mean_cv_macro_f1",
+        ascending=False,
+    )
+    tuning_lines = "\n".join(
+        f"- {row.model}: C={row.C:g}, grouped CV macro F1={row.mean_cv_macro_f1:.4f}"
+        for row in selected_settings.itertuples()
+    )
 
     summary = f"""# HAR Project Summary
 
@@ -73,9 +84,15 @@ def write_summary(
 
 ## Supervised Model Comparison
 
-Best model by macro F1: **{best_model_name}**
+Final tuned model: **{final_model_name}**
 
 {metrics_md}
+
+## Subject-Grouped Hyperparameter Tuning
+
+Five-fold GroupKFold kept each training participant within one validation fold. The official test participants were not used to select hyperparameters.
+
+{tuning_lines}
 
 ## Unsupervised K-Means Metrics
 
@@ -83,10 +100,10 @@ Best model by macro F1: **{best_model_name}**
 
 ## Early Interpretation Notes
 
-- The best-performing supervised model in this configuration was **{best_model_name}**.
+- The final tuned model was **{final_model_name}**.
 - The clustering results provide an additional check on whether the feature space naturally separates the labeled activities.
 - The most influential random forest features in this run included: {top_features}.
-- Further extensions could include hyperparameter tuning or deeper error analysis, but the current workflow already provides a reproducible supervised and unsupervised baseline.
+- The tuning experiment was intentionally modest; broader nested tuning and external validation remain future work.
 """
 
     output_path.write_text(summary, encoding="utf-8")
@@ -120,7 +137,35 @@ def main() -> None:
         figure_dir / "model_comparison_macro_f1.png",
     )
 
-    best_run = max(runs, key=lambda run: run.metrics["macro_f1"])
+    tuning = tune_linear_models(
+        splits.X_train,
+        splits.y_train,
+        splits.subject_train,
+        splits.X_test,
+        splits.y_test,
+    )
+    tuning.cv_results.to_csv(output_dir / "hyperparameter_tuning_results.csv", index=False)
+    save_tuning_curve(
+        tuning.cv_results,
+        figure_dir / "hyperparameter_tuning.png",
+    )
+
+    tuned_comparison = build_model_comparison([*runs, *tuning.runs])
+    tuned_comparison.to_csv(output_dir / "tuned_model_comparison.csv", index=False)
+    save_model_comparison(
+        tuned_comparison,
+        figure_dir / "tuned_model_comparison_macro_f1.png",
+    )
+
+    selected_settings = tuning.cv_results[tuning.cv_results["selected"]]
+    selected_family = selected_settings.sort_values(
+        "mean_cv_macro_f1",
+        ascending=False,
+    ).iloc[0]["model"]
+    best_run = next(
+        run for run in tuning.runs if run.name == f"Tuned {selected_family}"
+    )
+
     best_run.report.to_csv(output_dir / "best_model_classification_report.csv")
     confusion_matrix_df = save_confusion_matrix(
         splits.y_test,
@@ -157,16 +202,19 @@ def main() -> None:
 
     write_summary(
         output_path=output_dir / "summary.md",
-        model_comparison=model_comparison,
-        best_model_name=best_run.name,
+        tuned_comparison=tuned_comparison,
+        tuning_results=tuning.cv_results,
+        final_model_name=best_run.name,
         kmeans_metrics=kmeans_metrics,
         feature_importance=feature_importance,
         dataset_shape=splits.X_all.shape,
     )
 
-    print("Initial HAR analysis complete.")
-    print(model_comparison.to_string(index=False))
-    print(f"Best model: {best_run.name}")
+    print("HAR analysis and grouped tuning complete.")
+    print(tuned_comparison.to_string(index=False))
+    print("\nSelected hyperparameters:")
+    print(selected_settings.to_string(index=False))
+    print(f"Final model: {best_run.name}")
     print(json.dumps(kmeans_metrics, indent=2))
 
 

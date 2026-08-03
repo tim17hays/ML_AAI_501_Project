@@ -2,7 +2,7 @@
 
 ## Human Activity Recognition From Smartphone Sensor Data
 
-This individual project studies whether smartphone accelerometer and gyroscope features can classify six daily activities in the UCI Human Activity Recognition Using Smartphones dataset. It combines supervised classification, unsupervised clustering, dimensionality reduction, error analysis, and feature interpretation in one reproducible workflow.
+This individual project studies whether smartphone accelerometer and gyroscope features can classify six daily activities in the UCI Human Activity Recognition Using Smartphones dataset. It combines supervised classification, participant-grouped hyperparameter tuning, unsupervised clustering, dimensionality reduction, error analysis, and feature interpretation in one reproducible workflow.
 
 ## Submission Package
 
@@ -63,7 +63,7 @@ python3 scripts/run_initial_analysis.py
 jupyter nbconvert --to notebook --execute --inplace notebooks/har_final_report.ipynb
 ```
 
-The first command-line analysis run downloads the official archive only when the ignored local cache is absent. It trains logistic regression, linear SVM, and random forest models; runs k-means and PCA; and regenerates the CSV, JSON, Markdown, and PNG outputs.
+The first command-line analysis run downloads the official archive only when the ignored local cache is absent. It trains logistic regression, LinearSVC, and random forest baselines; tunes `C` for the two linear models with five-fold participant-grouped cross-validation; evaluates the selected configurations on the untouched official test split; runs k-means and PCA; and regenerates the CSV, JSON, Markdown, and PNG outputs.
 
 Optional source-artifact rebuilds:
 
@@ -77,17 +77,21 @@ The committed notebook is already executed, and the committed Word, PDF, and Pow
 
 ## Results
 
-The linear SVM is the strongest tested classifier with 0.9620 accuracy and 0.9626 macro F1. Logistic regression reaches 0.9544 macro F1, while random forest reaches 0.9263. The main supervised error is sitting predicted as standing, and k-means shows meaningful but incomplete agreement with the labels with an adjusted Rand index of 0.4192.
+Five-fold `GroupKFold` on the 21 training participants selected `C=0.1` for both LinearSVC and logistic regression. LinearSVC had the stronger selected CV macro F1 (`0.9364`) and was designated the final model before official test evaluation. Tuned LinearSVC reached `0.9620` accuracy and `0.9629` macro F1 on the nine untouched test participants, compared with `0.9626` baseline macro F1. Tuned logistic regression reached `0.9500` test macro F1, demonstrating that training-only tuning does not guarantee improvement on one test split. Sitting predicted as standing remains the main supervised error, and k-means has an adjusted Rand index of `0.4192`.
 
 Primary generated outputs include:
 
 - `outputs/model_comparison.csv`
+- `outputs/hyperparameter_tuning_results.csv`
+- `outputs/tuned_model_comparison.csv`
 - `outputs/best_model_classification_report.csv`
 - `outputs/best_model_confusion_matrix.csv`
 - `outputs/best_model_class_f1.csv`
 - `outputs/kmeans_metrics.json`
 - `outputs/random_forest_feature_importance.csv`
 - `outputs/summary.md`
+- `outputs/figures/hyperparameter_tuning.png`
+- `outputs/figures/tuned_model_comparison_macro_f1.png`
 - all charts under `outputs/figures/`
 
 ## AI Use Disclosure

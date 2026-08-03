@@ -78,7 +78,9 @@ def main() -> None:
                 save_model_comparison,
                 save_pca_projection,
                 save_random_forest_importance,
+                save_tuning_curve,
                 train_supervised_models,
+                tune_linear_models,
             )
             from har_project.data import ACTIVITY_LABELS, load_har_splits
 
@@ -135,7 +137,9 @@ def main() -> None:
             - **Linear Support Vector Machine**
             - **Random Forest**
 
-            These models span a range from linear baselines to nonlinear ensemble methods. For the unsupervised component, I use **k-means clustering** to see how well the learned feature space aligns with the known activity labels. Evaluation focuses on accuracy, macro precision, macro recall, and macro F1 for the supervised models, plus adjusted Rand index and normalized mutual information for clustering.
+            These models span a range from linear baselines to nonlinear ensemble methods. I then conduct a modest hyperparameter search for the two strongest linear models. Four values of the inverse regularization parameter `C` (`0.001`, `0.01`, `0.1`, and `1.0`) are compared with five-fold `GroupKFold`, using participant ID as the group and macro F1 as the selection metric. The official test participants are excluded from tuning and used only after each search refits its selected configuration on the full training split.
+
+            For the unsupervised component, I use **k-means clustering** to see how well the learned feature space aligns with the known activity labels. Evaluation focuses on accuracy, macro precision, macro recall, and macro F1 for the supervised models, plus adjusted Rand index and normalized mutual information for clustering.
 
             The implementation uses standard published algorithms through scikit-learn rather than proposing a new learning algorithm. My adaptation consists of applying consistent preprocessing, retaining the official subject-separated train/test split, comparing multiple algorithm families, and adding clustering and feature-importance analyses to interpret the feature space.
             """
@@ -157,27 +161,83 @@ def main() -> None:
 
             runs = train_supervised_models(splits.X_train, splits.y_train, splits.X_test, splits.y_test)
             comparison = build_model_comparison(runs)
+            comparison.to_csv(output_dir / "model_comparison.csv", index=False)
 
             save_model_comparison(
                 comparison,
                 figure_dir / "model_comparison_macro_f1.png",
             )
 
-            comparison
+            display(comparison)
+            display(Image(filename=str(figure_dir / "model_comparison_macro_f1.png")))
             """
         ),
         md(
             """
-            ## 3. Supervised Results
+            ## 3. Baseline Supervised Results
 
-            The supervised comparison shows that the **Linear SVM** performs best on this dataset in the initial final-project configuration. Logistic regression is close behind, which suggests that the engineered feature space is already highly informative and fairly separable. Random forest performs well, but not as strongly as the linear margin-based models in this setting.
+            The baseline comparison shows that the **Linear SVM** performs best at 0.9626 macro F1. Logistic regression is close behind at 0.9544, which suggests that the engineered feature space is already highly informative and fairly separable. Random forest performs well at 0.9263, but not as strongly as the linear margin-based models in this setting.
+            """
+        ),
+        md(
+            """
+            ## 4. Subject-Grouped Hyperparameter Tuning
+
+            Because multiple windows come from each participant, ordinary row-level cross-validation could place windows from the same person in both the fitting and validation portions. `GroupKFold` avoids this leakage by assigning every window from a participant to one fold. The search tests four `C` values for logistic regression and LinearSVC; smaller `C` values impose stronger regularization.
             """
         ),
         code(
             """
-            best = next(run for run in runs if run.name == comparison.iloc[0]['model'])
+            tuning = tune_linear_models(
+                splits.X_train,
+                splits.y_train,
+                splits.subject_train,
+                splits.X_test,
+                splits.y_test,
+            )
+            tuning.cv_results.to_csv(
+                output_dir / "hyperparameter_tuning_results.csv",
+                index=False,
+            )
+            save_tuning_curve(
+                tuning.cv_results,
+                figure_dir / "hyperparameter_tuning.png",
+            )
 
-            best.report
+            selected_settings = tuning.cv_results[tuning.cv_results["selected"]]
+            display(tuning.cv_results)
+            display(selected_settings)
+            display(Image(filename=str(figure_dir / "hyperparameter_tuning.png")))
+            """
+        ),
+        code(
+            """
+            tuned_comparison = build_model_comparison([*runs, *tuning.runs])
+            tuned_comparison.to_csv(
+                output_dir / "tuned_model_comparison.csv",
+                index=False,
+            )
+            save_model_comparison(
+                tuned_comparison,
+                figure_dir / "tuned_model_comparison_macro_f1.png",
+            )
+
+            selected_family = selected_settings.sort_values(
+                "mean_cv_macro_f1",
+                ascending=False,
+            ).iloc[0]["model"]
+            best = next(
+                run for run in tuning.runs if run.name == f"Tuned {selected_family}"
+            )
+
+            display(tuned_comparison)
+            display(Image(filename=str(figure_dir / "tuned_model_comparison_macro_f1.png")))
+            display(best.report)
+            """
+        ),
+        md(
+            """
+            Five-fold grouped CV selected **`C=0.1` for both models**. LinearSVC had the higher selected CV macro F1 (`0.9364` versus `0.9339`) and was therefore designated the final model before examining the official test result. On the untouched test participants, tuned LinearSVC reached **0.9620 accuracy and 0.9629 macro F1**, a small improvement of `0.0004` macro F1 over the baseline SVM. Tuned logistic regression reached 0.9500 macro F1, below its `C=1.0` baseline on this particular test split; this illustrates why tuning should be evaluated honestly rather than assumed to guarantee a gain.
             """
         ),
         code(
@@ -195,22 +255,28 @@ def main() -> None:
                 ACTIVITY_LABELS,
                 figure_dir / "best_model_class_f1.png",
             )
+            confusion_matrix_df.to_csv(
+                output_dir / "best_model_confusion_matrix.csv"
+            )
+            class_f1.to_csv(
+                output_dir / "best_model_class_f1.csv",
+                index=False,
+            )
 
             display(Image(filename=str(figure_dir / "class_distribution.png")))
             display(Image(filename=str(figure_dir / "pca_activity_projection.png")))
-            display(Image(filename=str(figure_dir / "model_comparison_macro_f1.png")))
             display(Image(filename=str(figure_dir / "best_model_confusion_matrix.png")))
             display(Image(filename=str(figure_dir / "best_model_class_f1.png")))
             """
         ),
         md(
             """
-            The confusion matrix shows that the hardest distinction is between **sitting** and **standing**: 56 of the 491 sitting windows are predicted as standing, and sitting has the lowest class recall at 0.8717. In contrast, walking and laying are classified very reliably. Macro F1 is emphasized because it gives each activity equal weight despite modest differences in class frequency.
+            The tuned confusion matrix shows that the hardest distinction remains **sitting** versus **standing**: 61 of the 491 sitting windows are predicted as standing, and sitting has the lowest class recall at 0.8676. Tuning improved several locomotion classifications while slightly shifting the stationary-posture errors, leaving total accuracy unchanged. Macro F1 is emphasized because it gives each activity equal weight despite modest differences in class frequency.
             """
         ),
         md(
             """
-            ## 4. Unsupervised Clustering
+            ## 5. Unsupervised Clustering
 
             To complement the supervised models, I use **k-means clustering** with six clusters, matching the number of activity labels. This does not use the true labels for training; instead, it tests whether the feature space naturally organizes into groupings that resemble the known activities.
             """
@@ -241,7 +307,7 @@ def main() -> None:
         ),
         md(
             """
-            ## 5. Feature Importance and Interpretation
+            ## 6. Feature Importance and Interpretation
 
             Although the random forest was not the best overall classifier, it is useful for interpretation because it provides feature importance values. These help identify which sensor-derived measurements contribute most strongly to distinguishing activities.
             """
@@ -269,28 +335,28 @@ def main() -> None:
         ),
         md(
             """
-            ## 6. Algorithm Provenance and Course Alignment
+            ## 7. Algorithm Provenance and Course Alignment
 
             This project adapts established algorithms rather than devising a new one. Linear support vector classification follows the maximum-margin learning tradition of Cortes and Vapnik (1995), random forest follows Breiman's (2001) ensemble approach, and k-means follows the centroid-based clustering method described by MacQueen (1967); the implementations are provided by scikit-learn (Pedregosa et al., 2011). The workflow directly applies course topics in supervised classification, tree ensembles, unsupervised clustering, dimensionality reduction, model evaluation, feature importance, and the machine learning lifecycle.
             """
         ),
         md(
             """
-            ## 7. Critique and Limitations
+            ## 8. Critique and Limitations
 
-            The official split separates volunteers between training and test data, which provides a meaningful test of generalization to unseen participants. However, the dataset was collected from only 30 adults in a controlled setting with a waist-mounted Samsung Galaxy S II, so the results should not be assumed to transfer directly to free-living use, other phone locations, older populations, or clinical settings. The current comparison uses intentionally simple configurations rather than an exhaustive hyperparameter search, and LinearSVC does not produce calibrated probabilities by default. K-means is also limited by its spherical-cluster assumption and by choosing six clusters with knowledge of the number of labeled activities; its results are therefore exploratory rather than evidence of a deployable unsupervised system. Finally, impurity-based random forest importance is descriptive, not causal, and correlated engineered features can divide importance across related measurements.
+            The official split separates volunteers between training and test data, and grouped cross-validation further prevents participant leakage during tuning. However, the dataset was collected from only 30 adults in a controlled setting with a waist-mounted Samsung Galaxy S II, so the results should not be assumed to transfer directly to free-living use, other phone locations, older populations, or clinical settings. The tuning experiment is deliberately modest: it searches one regularization parameter for two linear models, uses five grouped folds, and does not constitute exhaustive or nested model selection. LinearSVC also does not produce calibrated probabilities by default. K-means is limited by its spherical-cluster assumption and by choosing six clusters with knowledge of the number of labeled activities; its results are exploratory rather than evidence of a deployable unsupervised system. Finally, impurity-based random forest importance is descriptive, not causal, and correlated engineered features can divide importance across related measurements.
             """
         ),
         md(
             """
-            ## 8. Conclusion
+            ## 9. Conclusion
 
-            This project shows that smartphone sensor features can classify everyday human activities with strong performance. In the current final-project pipeline, **Linear SVM** provides the strongest results with approximately **96.2% accuracy** and **0.9626 macro F1**. The unsupervised k-means analysis also reveals meaningful structure in the feature space, even though it does not perfectly match the labels. Overall, the results support the idea that lightweight smartphone-based activity recognition can be effective for wellness, rehabilitation, and health-monitoring applications.
+            This project shows that smartphone sensor features can classify everyday human activities with strong performance. Subject-grouped tuning selected **LinearSVC with `C=0.1`**, which achieved approximately **96.2% accuracy** and **0.9629 macro F1** on the untouched official test participants. The small gain over the baseline demonstrates that the initial linear model was already strong, while the grouped workflow provides more defensible hyperparameter selection. The unsupervised k-means analysis also reveals meaningful structure in the feature space, even though it does not perfectly match the labels.
             """
         ),
         md(
             """
-            ## 9. References
+            ## 10. References
 
             Anguita, D., Ghio, A., Oneto, L., Parra, X., & Reyes-Ortiz, J. L. (2013). A public domain dataset for human activity recognition using smartphones. *Proceedings of the 21st European Symposium on Artificial Neural Networks, Computational Intelligence and Machine Learning*, 437-442.
 

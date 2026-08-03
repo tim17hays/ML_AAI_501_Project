@@ -8,13 +8,22 @@
 
 ## Supervised Model Comparison
 
-Best model by macro F1: **Linear SVM**
+Final tuned model: **Tuned Linear SVM**
 
 | model | accuracy | macro_precision | macro_recall | macro_f1 |
 | --- | --- | --- | --- | --- |
+| Tuned Linear SVM | 0.9620 | 0.9654 | 0.9621 | 0.9629 |
 | Linear SVM | 0.9620 | 0.9649 | 0.9616 | 0.9626 |
 | Logistic Regression | 0.9545 | 0.9575 | 0.9532 | 0.9544 |
+| Tuned Logistic Regression | 0.9498 | 0.9531 | 0.9488 | 0.9500 |
 | Random Forest | 0.9281 | 0.9294 | 0.9251 | 0.9263 |
+
+## Subject-Grouped Hyperparameter Tuning
+
+Five-fold GroupKFold kept each training participant within one validation fold. The official test participants were not used to select hyperparameters.
+
+- Linear SVM: C=0.1, grouped CV macro F1=0.9364
+- Logistic Regression: C=0.1, grouped CV macro F1=0.9339
 
 ## Unsupervised K-Means Metrics
 
@@ -26,7 +35,7 @@ Best model by macro F1: **Linear SVM**
 
 ## Early Interpretation Notes
 
-- The best-performing supervised model in this configuration was **Linear SVM**.
+- The final tuned model was **Tuned Linear SVM**.
 - The clustering results provide an additional check on whether the feature space naturally separates the labeled activities.
 - The most influential random forest features in this run included: tGravityAcc-mean()-X, tGravityAcc-min()-X, angle(X,gravityMean), tGravityAcc-mean()-Y, tGravityAcc-energy()-X.
-- Further extensions could include hyperparameter tuning or deeper error analysis, but the current workflow already provides a reproducible supervised and unsupervised baseline.
+- The tuning experiment was intentionally modest; broader nested tuning and external validation remain future work.

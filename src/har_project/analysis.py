@@ -27,12 +27,14 @@ from sklearn.metrics import (
     recall_score,
     v_measure_score,
 )
+from sklearn.model_selection import GridSearchCV, GroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import LinearSVC
 
 
 RANDOM_STATE = 42
+C_GRID = (0.001, 0.01, 0.1, 1.0)
 
 
 @dataclass
@@ -42,6 +44,12 @@ class SupervisedRun:
     predictions: pd.Series
     metrics: dict[str, float]
     report: pd.DataFrame
+
+
+@dataclass
+class TuningOutcome:
+    runs: list[SupervisedRun]
+    cv_results: pd.DataFrame
 
 
 def configure_plotting() -> None:
@@ -128,27 +136,49 @@ def _evaluate_model(name: str, estimator: object, X_test: pd.DataFrame, y_test: 
     )
 
 
-def train_supervised_models(X_train: pd.DataFrame, y_train: pd.Series, X_test: pd.DataFrame, y_test: pd.Series) -> list[SupervisedRun]:
-    models = {
-        "Logistic Regression": Pipeline(
-            [
-                ("scaler", StandardScaler()),
-                (
-                    "model",
-                    LogisticRegression(
-                        max_iter=1500,
-                        solver="lbfgs",
-                        random_state=RANDOM_STATE,
-                    ),
+def _logistic_regression(C: float = 1.0) -> Pipeline:
+    return Pipeline(
+        [
+            ("scaler", StandardScaler()),
+            (
+                "model",
+                LogisticRegression(
+                    C=C,
+                    max_iter=1500,
+                    solver="lbfgs",
+                    random_state=RANDOM_STATE,
                 ),
-            ]
-        ),
-        "Linear SVM": Pipeline(
-            [
-                ("scaler", StandardScaler()),
-                ("model", LinearSVC(dual="auto", random_state=RANDOM_STATE)),
-            ]
-        ),
+            ),
+        ]
+    )
+
+
+def _linear_svm(C: float = 1.0) -> Pipeline:
+    return Pipeline(
+        [
+            ("scaler", StandardScaler()),
+            (
+                "model",
+                LinearSVC(
+                    C=C,
+                    dual="auto",
+                    max_iter=5000,
+                    random_state=RANDOM_STATE,
+                ),
+            ),
+        ]
+    )
+
+
+def train_supervised_models(
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    X_test: pd.DataFrame,
+    y_test: pd.Series,
+) -> list[SupervisedRun]:
+    models = {
+        "Logistic Regression": _logistic_regression(),
+        "Linear SVM": _linear_svm(),
         "Random Forest": RandomForestClassifier(
             n_estimators=300,
             random_state=RANDOM_STATE,
@@ -162,6 +192,70 @@ def train_supervised_models(X_train: pd.DataFrame, y_train: pd.Series, X_test: p
         runs.append(_evaluate_model(name, model, X_test, y_test))
 
     return runs
+
+
+def tune_linear_models(
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    subject_train: pd.Series,
+    X_test: pd.DataFrame,
+    y_test: pd.Series,
+    c_values: tuple[float, ...] = C_GRID,
+    n_splits: int = 5,
+    n_jobs: int = 1,
+) -> TuningOutcome:
+    if subject_train.nunique() < n_splits:
+        raise ValueError("GroupKFold requires at least one subject per fold.")
+
+    candidates = {
+        "Logistic Regression": _logistic_regression(),
+        "Linear SVM": _linear_svm(),
+    }
+    cross_validation = GroupKFold(n_splits=n_splits)
+    tuned_runs: list[SupervisedRun] = []
+    result_frames: list[pd.DataFrame] = []
+
+    for name, estimator in candidates.items():
+        search = GridSearchCV(
+            estimator=estimator,
+            param_grid={"model__C": list(c_values)},
+            scoring="f1_macro",
+            cv=cross_validation,
+            n_jobs=n_jobs,
+            refit=True,
+            return_train_score=False,
+        )
+        search.fit(X_train, y_train, groups=subject_train)
+
+        tuned_runs.append(
+            _evaluate_model(
+                f"Tuned {name}",
+                search.best_estimator_,
+                X_test,
+                y_test,
+            )
+        )
+
+        results = pd.DataFrame(search.cv_results_)
+        result_frames.append(
+            pd.DataFrame(
+                {
+                    "model": name,
+                    "C": results["param_model__C"].astype(float),
+                    "mean_cv_macro_f1": results["mean_test_score"],
+                    "std_cv_macro_f1": results["std_test_score"],
+                    "rank": results["rank_test_score"].astype(int),
+                    "selected": results["param_model__C"].astype(float)
+                    == float(search.best_params_["model__C"]),
+                }
+            )
+        )
+
+    cv_results = pd.concat(result_frames, ignore_index=True).sort_values(
+        ["model", "C"],
+        ignore_index=True,
+    )
+    return TuningOutcome(runs=tuned_runs, cv_results=cv_results)
 
 
 def build_model_comparison(runs: list[SupervisedRun]) -> pd.DataFrame:
@@ -193,6 +287,41 @@ def save_model_comparison(
     ax.set_xlim(0.88, 0.98)
     for container in ax.containers:
         ax.bar_label(container, fmt="%.4f", padding=4)
+    plt.tight_layout()
+    plt.savefig(output_path, dpi=200)
+    plt.close()
+
+
+def save_tuning_curve(
+    tuning_results: pd.DataFrame,
+    output_path: Path,
+) -> None:
+    fig, ax = plt.subplots(figsize=(10, 5.5))
+    for model, model_results in tuning_results.groupby("model"):
+        ordered = model_results.sort_values("C")
+        ax.errorbar(
+            ordered["C"],
+            ordered["mean_cv_macro_f1"],
+            yerr=ordered["std_cv_macro_f1"],
+            marker="o",
+            capsize=4,
+            linewidth=2,
+            label=model,
+        )
+        selected = ordered[ordered["selected"]]
+        ax.scatter(
+            selected["C"],
+            selected["mean_cv_macro_f1"],
+            marker="*",
+            s=180,
+            zorder=3,
+        )
+
+    ax.set_xscale("log")
+    ax.set_title("Subject-Grouped Hyperparameter Tuning")
+    ax.set_xlabel("Regularization parameter C (log scale)")
+    ax.set_ylabel("Mean cross-validated macro F1")
+    ax.legend(title="Model")
     plt.tight_layout()
     plt.savefig(output_path, dpi=200)
     plt.close()

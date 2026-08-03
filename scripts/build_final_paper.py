@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORT_DIR = ROOT / "reports"
 OUTPUT_PATH = REPORT_DIR / "har_final_project_paper.docx"
 FIGURE_DIR = ROOT / "outputs" / "figures"
-MODEL_RESULTS = ROOT / "outputs" / "model_comparison.csv"
+MODEL_RESULTS = ROOT / "outputs" / "tuned_model_comparison.csv"
 
 FONT_NAME = "Times New Roman"
 BODY_SIZE = 12
@@ -192,7 +192,7 @@ def add_title_page(doc: Document) -> None:
         "Tim Hays",
         "University of San Diego",
         "AAI 501: Introduction to Artificial Intelligence",
-        "August 1, 2026",
+        "August 3, 2026",
     ):
         paragraph = doc.add_paragraph()
         paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -215,7 +215,7 @@ def add_abstract(doc: Document) -> None:
 
     add_body_paragraph(
         doc,
-        "This project evaluates whether engineered accelerometer and gyroscope features from a smartphone can distinguish six activities of daily living. The UCI Human Activity Recognition Using Smartphones dataset contains 10,299 observation windows from 30 volunteers and 561 time- and frequency-domain features. Logistic regression, a linear support vector machine (SVM), and random forest were compared on the official subject-separated test set, while k-means clustering and principal component analysis were used to examine unsupervised structure. Linear SVM achieved the strongest supervised result, with 96.20% accuracy and a macro F1 score of 0.9626. Most remaining errors involved sitting and standing, which produced similar gravity and posture signatures. K-means showed moderate agreement with the known labels (adjusted Rand index = 0.4192; normalized mutual information = 0.5592), indicating meaningful but non-spherical structure. Random forest feature importance emphasized gravity-acceleration means, minima, energy, and orientation angles. The findings support the technical feasibility of smartphone-based activity recognition while also showing that controlled data collection, fixed phone placement, limited participant diversity, and descriptive feature importance constrain medical or operational generalization.",
+        "This project evaluates whether engineered accelerometer and gyroscope features from a smartphone can distinguish six activities of daily living. The UCI Human Activity Recognition Using Smartphones dataset contains 10,299 observation windows from 30 volunteers and 561 time- and frequency-domain features. Logistic regression, a linear support vector machine (SVM), and random forest were compared on the official subject-separated test set, while k-means clustering and principal component analysis examined unsupervised structure. A modest five-fold GroupKFold search tuned the regularization parameter for logistic regression and LinearSVC without exposing the nine test participants during selection. Both searches selected C = 0.1, and tuned LinearSVC achieved the strongest supervised result, with 96.20% accuracy and a macro F1 score of 0.9629. Most remaining errors involved sitting and standing, which produced similar gravity and posture signatures. K-means showed moderate agreement with the known labels (adjusted Rand index = 0.4192; normalized mutual information = 0.5592). The findings support the technical feasibility of smartphone-based activity recognition while showing that controlled data collection, fixed phone placement, limited participant diversity, and modest tuning constrain medical or operational generalization.",
         indent=False,
     )
     keywords = doc.add_paragraph()
@@ -224,7 +224,7 @@ def add_abstract(doc: Document) -> None:
     set_run_font(keywords.add_run("Keywords: "), italic=True)
     set_run_font(
         keywords.add_run(
-            "human activity recognition, smartphone sensors, support vector machine, random forest, k-means"
+            "human activity recognition, smartphone sensors, support vector machine, grouped cross-validation, hyperparameter tuning"
         )
     )
     doc.add_page_break()
@@ -281,7 +281,10 @@ def add_model_table(doc: Document) -> None:
     title = doc.add_paragraph()
     title.paragraph_format.keep_with_next = True
     title.paragraph_format.line_spacing = 1
-    set_run_font(title.add_run("Supervised Model Performance on the Official Test Set"), italic=True)
+    set_run_font(
+        title.add_run("Baseline and Tuned Model Performance on the Official Test Set"),
+        italic=True,
+    )
 
     table = doc.add_table(rows=1, cols=5)
     table.style = "Table Grid"
@@ -316,7 +319,7 @@ def add_model_table(doc: Document) -> None:
     set_run_font(note.add_run("Note. "), italic=True)
     set_run_font(
         note.add_run(
-            "Macro metrics average the six activity classes equally. Linear SVM was selected by macro F1."
+            "Macro metrics average the six activity classes equally. Tuned LinearSVC was selected through participant-grouped cross-validation before final test evaluation."
         )
     )
 
@@ -395,7 +398,7 @@ def build_paper() -> None:
     )
     add_body_paragraph(
         doc,
-        "The project has three goals. First, it compares supervised classifiers that represent different modeling assumptions: multinomial logistic regression as an interpretable linear baseline, a linear support vector machine as a maximum-margin classifier, and random forest as a nonlinear tree ensemble. Second, it uses k-means clustering to test whether the engineered feature space has natural groupings that align with the six known activities. Third, it interprets errors and random forest feature importance so the analysis explains what the models learned instead of reporting accuracy alone. The scope is deliberately limited to the processed UCI HAR feature vectors and the repository's reproducible Python workflow; it does not attempt live sensor collection, a mobile application, clinical validation, or on-device deployment.",
+        "The project has four goals. First, it compares supervised classifiers that represent different modeling assumptions: multinomial logistic regression as an interpretable linear baseline, a linear support vector machine as a maximum-margin classifier, and random forest as a nonlinear tree ensemble. Second, it conducts a modest participant-grouped hyperparameter search for the two strongest linear models. Third, it uses k-means clustering to test whether the engineered feature space has natural groupings that align with the six known activities. Fourth, it interprets errors and random forest feature importance so the analysis explains what the models learned instead of reporting accuracy alone. The scope is deliberately limited to the processed UCI HAR feature vectors and the repository's reproducible Python workflow; it does not attempt live sensor collection, a mobile application, clinical validation, or on-device deployment.",
     )
     add_body_paragraph(
         doc,
@@ -405,7 +408,7 @@ def build_paper() -> None:
     add_heading(doc, "Algorithm Provenance and Relation to Course Topics")
     add_body_paragraph(
         doc,
-        "This project adapts published algorithms; it does not devise a new learning algorithm. The linear SVM follows the maximum-margin approach introduced by Cortes and Vapnik (1995), the random forest follows Breiman's (2001) ensemble of randomized decision trees, and k-means follows the centroid-based clustering method described by MacQueen (1967). The implementations are provided by scikit-learn, a library designed to expose consistent tools for supervised and unsupervised machine learning (Pedregosa et al., 2011). The adaptation lies in constructing a consistent experiment around these methods: using the official subject-separated split, standardizing features where distance or linear coefficients matter, evaluating all classifiers with the same metrics, and adding clustering, dimensionality reduction, error analysis, and feature importance.",
+        "This project adapts published algorithms; it does not devise a new learning algorithm. The linear SVM follows the maximum-margin approach introduced by Cortes and Vapnik (1995), the random forest follows Breiman's (2001) ensemble of randomized decision trees, and k-means follows the centroid-based clustering method described by MacQueen (1967). The implementations are provided by scikit-learn, a library designed to expose consistent tools for supervised and unsupervised machine learning (Pedregosa et al., 2011). The adaptation lies in constructing a consistent experiment around these methods: using the official subject-separated split, standardizing features where distance or linear coefficients matter, selecting regularization with participant-grouped validation, evaluating all classifiers with the same metrics, and adding clustering, dimensionality reduction, error analysis, and feature importance.",
     )
     add_body_paragraph(
         doc,
@@ -434,7 +437,7 @@ def build_paper() -> None:
     )
     add_body_paragraph(
         doc,
-        "LinearSVC constructs maximum-margin boundaries in the standardized 561-dimensional space. Support vector methods are attractive for high-dimensional classification because the decision function focuses on observations near class boundaries (Cortes & Vapnik, 1995). The linear implementation is computationally lighter than a nonlinear kernel SVM on more than 7,000 training rows. However, its decision scores are not calibrated probabilities, and the model is less directly interpretable than logistic coefficients. The current experiment uses scikit-learn defaults with dual set to auto rather than an exhaustive search over the regularization parameter.",
+        "LinearSVC constructs maximum-margin boundaries in the standardized 561-dimensional space. Support vector methods are attractive for high-dimensional classification because the decision function focuses on observations near class boundaries (Cortes & Vapnik, 1995). The linear implementation is computationally lighter than a nonlinear kernel SVM on more than 7,000 training rows. However, its decision scores are not calibrated probabilities, and the model is less directly interpretable than logistic coefficients. The implementation sets dual to auto, allows up to 5,000 iterations, and tunes the inverse regularization parameter C.",
     )
     add_body_paragraph(
         doc,
@@ -448,38 +451,56 @@ def build_paper() -> None:
     add_heading(doc, "Evaluation Strategy", level=2)
     add_body_paragraph(
         doc,
-        "Accuracy reports the proportion of all correct test predictions, while macro precision, macro recall, and macro F1 average class-specific values equally. Macro F1 is the primary selection metric because it balances false positives and false negatives and prevents the most frequent classes from dominating the comparison. The official test set is used only for final comparison; no rows from test participants are used to train the supervised models. The experiment is reproducible, but it is a baseline comparison rather than a tuned benchmark because it does not perform cross-validated hyperparameter selection on the training subjects.",
+        "Accuracy reports the proportion of all correct test predictions, while macro precision, macro recall, and macro F1 average class-specific values equally. Macro F1 is the primary selection metric because it balances false positives and false negatives and prevents the most frequent classes from dominating the comparison. Baseline models use C = 1.0 for both linear methods. The tuning experiment evaluates C values of 0.001, 0.01, 0.1, and 1.0 with five-fold GroupKFold on the 21 training participants. Every window from a participant remains in one validation fold, preventing subject leakage. GridSearchCV selects the highest mean validation macro F1 and refits that configuration on all training rows. The nine official test participants are excluded from selection and used only for final evaluation.",
     )
 
+    doc.add_page_break()
     add_heading(doc, "Results")
     add_model_table(doc)
     add_body_paragraph(
         doc,
-        "Linear SVM was the strongest classifier, reaching 0.9620 accuracy and 0.9626 macro F1. Logistic regression followed closely at 0.9545 accuracy and 0.9544 macro F1. Random forest remained strong at 0.9281 accuracy and 0.9263 macro F1 but trailed both linear models. The narrow difference between logistic regression and linear SVM, together with both models outperforming random forest, suggests that the UCI feature engineering already organizes much of the decision information into a representation that linear boundaries can exploit. Greater algorithmic complexity did not improve this test set.",
+        "The baseline LinearSVC was the strongest initial classifier, reaching 0.9620 accuracy and 0.9626 macro F1. Baseline logistic regression followed at 0.9545 accuracy and 0.9544 macro F1, while random forest reached 0.9281 accuracy and 0.9263 macro F1. The narrow difference between the two linear methods, together with both outperforming random forest, suggests that the UCI feature engineering organizes much of the decision information into a representation that linear boundaries can exploit. Greater algorithmic complexity did not improve this test set.",
+    )
+    add_heading(doc, "Grouped Hyperparameter Tuning", level=2)
+    add_body_paragraph(
+        doc,
+        "For LinearSVC, mean grouped-validation macro F1 increased from 0.9271 at C = 0.001 to 0.9349 at C = 0.01 and peaked at 0.9364 at C = 0.1 before declining to 0.9299 at C = 1.0. Logistic regression followed a similar pattern: 0.9130, 0.9283, 0.9339, and 0.9331 across the four values. Both searches therefore selected C = 0.1, indicating that stronger regularization than the baseline was preferred when validation participants were fully separated. LinearSVC had the higher selected CV score and was designated the final model before official test evaluation.",
     )
     add_figure(
         doc,
         1,
-        "Macro F1 Comparison Across Supervised Models",
-        "model_comparison_macro_f1.png",
-        "All models were trained on the same official training split and evaluated on the same subject-separated test split.",
+        "Participant-Grouped Cross-Validation Across Regularization Values",
+        "hyperparameter_tuning.png",
+        "Points show mean five-fold macro F1 and error bars show one standard deviation across participant-grouped validation folds. Stars identify the selected C value for each model.",
+        width=6.2,
+    )
+    add_body_paragraph(
+        doc,
+        "On the untouched test participants, tuned LinearSVC maintained accuracy at 0.9620 and increased macro F1 from 0.9626 to 0.9629. The improvement of 0.0004 is small, showing that the baseline was already near the best result available within this narrow grid. Tuned logistic regression reached 0.9498 accuracy and 0.9500 macro F1, below its C = 1.0 baseline on this specific test split even though C = 0.1 had the stronger grouped-CV estimate. This difference is not a reason to override the training-only selection with test-set feedback; instead, it demonstrates sampling variability and the fact that tuning does not guarantee a test improvement.",
+    )
+    add_figure(
+        doc,
+        2,
+        "Baseline and Tuned Macro F1 on the Official Test Set",
+        "tuned_model_comparison_macro_f1.png",
+        "Hyperparameters were selected with grouped training-only validation. The official test set was then used once to compare the selected configurations with the original baselines.",
         width=6.2,
     )
     add_heading(doc, "Error Analysis", level=2)
     add_body_paragraph(
         doc,
-        "The confusion matrix reveals that most remaining error is concentrated in stationary postures. Linear SVM correctly classified 428 of 491 sitting windows, but 56 sitting windows were predicted as standing. Sitting recall was therefore 0.8717, the lowest class recall. Standing had recall of 0.9737 but precision of 0.8870 because it received many of the sitting errors. This asymmetry indicates that the classifier more often expands the standing region into sitting examples than the reverse. The result is plausible because both activities involve limited body movement and differ primarily in body orientation and gravity components.",
+        "The tuned confusion matrix reveals that most remaining error is concentrated in stationary postures. Tuned LinearSVC correctly classified 426 of 491 sitting windows, while 61 sitting windows were predicted as standing. Sitting recall was therefore 0.8676, the lowest class recall. Standing had recall of 0.9718 but precision of 0.8778 because it received many of the sitting errors. This asymmetry indicates that the classifier more often expands the standing region into sitting examples than the reverse. The result is plausible because both activities involve limited body movement and differ primarily in body orientation and gravity components.",
     )
     add_body_paragraph(
         doc,
-        "Locomotion and lying were substantially easier. Walking achieved an F1 score of 0.9840, walking upstairs 0.9745, walking downstairs 0.9843, and lying 0.9916. Only 15 walking-downstairs windows were misclassified, and the three locomotion classes rarely crossed into stationary postures. These patterns are operationally important: a system that summarizes broad mobility may be more dependable than one that must distinguish fine-grained sedentary postures.",
+        "Locomotion and lying were substantially easier. Walking achieved an F1 score of 0.9841, walking upstairs 0.9766, walking downstairs 0.9916, and lying 0.9897. Only seven walking-downstairs windows were misclassified, and the three locomotion classes rarely crossed into stationary postures. Tuning therefore improved several locomotion decisions while slightly shifting stationary-posture errors. These patterns are operationally important: a system that summarizes broad mobility may be more dependable than one that must distinguish fine-grained sedentary postures.",
     )
     add_figure(
         doc,
-        2,
-        "Linear SVM Confusion Matrix",
+        3,
+        "Tuned LinearSVC Confusion Matrix",
         "best_model_confusion_matrix.png",
-        "Rows are true activity labels and columns are predicted labels. The largest off-diagonal count is 56 sitting windows classified as standing.",
+        "Rows are true activity labels and columns are predicted labels. The largest off-diagonal count is 61 sitting windows classified as standing.",
         width=5.7,
     )
 
@@ -490,7 +511,7 @@ def build_paper() -> None:
     )
     add_figure(
         doc,
-        3,
+        4,
         "K-Means Clusters Projected Into Two Principal Components",
         "kmeans_pca_clusters.png",
         "Color represents cluster assignment and marker shape represents the known activity label. PCA is used only to display the 561-dimensional standardized feature space.",
@@ -503,29 +524,29 @@ def build_paper() -> None:
     add_heading(doc, "Discussion and Critique")
     add_body_paragraph(
         doc,
-        "The central result is that a comparatively simple linear classifier generalizes well to the nine test participants when supplied with the UCI engineered features. Linear SVM improved macro F1 by 0.0081 over logistic regression and by 0.0362 over random forest. The improvement over logistic regression is meaningful but small, so model choice in practice would also depend on probability needs, interpretability, memory, and inference constraints. Logistic regression may remain attractive when calibrated probabilities or coefficient inspection are required. Linear SVM is preferable when predictive performance is primary and decision scores are sufficient. Random forest contributes nonlinear comparison and useful descriptive importance even though it is not the accuracy winner.",
+        "The central result is that a comparatively simple linear classifier generalizes well to the nine test participants when supplied with the UCI engineered features. Tuned LinearSVC improved macro F1 by only 0.0004 over its baseline, by 0.0085 over baseline logistic regression, and by 0.0366 over random forest. The tuning gain is real within the reported test set but practically small, so model choice would also depend on probability needs, interpretability, memory, and inference constraints. Logistic regression may remain attractive when calibrated probabilities or coefficient inspection are required. LinearSVC is preferable here when predictive performance is primary and decision scores are sufficient. Random forest contributes nonlinear comparison and useful descriptive importance even though it is not the accuracy winner.",
     )
     add_body_paragraph(
         doc,
-        "The supervised and unsupervised findings complement each other. Strong classification and only moderate clustering are not contradictory. Supervised models use labels to place boundaries through overlapping regions, whereas k-means knows only Euclidean distance and assumes centroid-shaped clusters. The gap between 0.9626 macro F1 and 0.4192 ARI therefore shows the value of labeled examples and the mismatch between activity categories and simple spherical geometry. It also cautions against assuming that visible separation in a two-dimensional PCA chart is a complete representation of the high-dimensional decision problem.",
+        "The supervised and unsupervised findings complement each other. Strong classification and only moderate clustering are not contradictory. Supervised models use labels to place boundaries through overlapping regions, whereas k-means knows only Euclidean distance and assumes centroid-shaped clusters. The gap between 0.9629 macro F1 and 0.4192 ARI therefore shows the value of labeled examples and the mismatch between activity categories and simple spherical geometry. It also cautions against assuming that visible separation in a two-dimensional PCA chart is a complete representation of the high-dimensional decision problem.",
     )
     add_body_paragraph(
         doc,
-        "The implementation has several strengths. It preserves the official participant split, places scaling inside model pipelines, fixes random seeds, saves both tabular metrics and figures, separates loading from analysis code, caches the official archive, and includes a tracked sample for lightweight review. A grader can reproduce the workflow from the project root with one command. The repository also documents the file structure, dependencies, data storage decision, and AI assistance.",
+        "The implementation has several strengths. It preserves the official participant split, keeps participants intact during validation, places scaling inside model pipelines so it is refit within each fold, fixes random seeds, saves both tabular metrics and figures, separates loading from analysis code, caches the official archive, and includes a tracked sample for lightweight review. A grader can reproduce the workflow from the project root with one command. The repository also documents the file structure, dependencies, data storage decision, and AI assistance.",
     )
     add_body_paragraph(
         doc,
-        "Important limitations remain. The 30 volunteers represent a small and relatively young sample, the activities were scripted, the phone was fixed at the waist, and the model does not encounter transitions, missing windows, arbitrary phone orientations, or daily-life sensor noise. Performance may decline for older adults, people with mobility impairments, different devices, or phones carried in a hand, pocket, or bag. The experiment compares one fixed configuration per classifier and one official test split; cross-validation grouped by subject and nested hyperparameter tuning would provide more stable model-selection evidence. LinearSVC lacks calibrated probabilities, and no latency, memory, battery, fairness, or privacy measurements were collected.",
+        "Important limitations remain. The 30 volunteers represent a small and relatively young sample, the activities were scripted, the phone was fixed at the waist, and the model does not encounter transitions, missing windows, arbitrary phone orientations, or daily-life sensor noise. Performance may decline for older adults, people with mobility impairments, different devices, or phones carried in a hand, pocket, or bag. The tuning search covers one parameter and four values for each of two linear models; it does not tune the random forest, use repeated grouped folds, or nest model-family selection inside an outer validation loop. LinearSVC lacks calibrated probabilities, and no latency, memory, battery, fairness, or privacy measurements were collected.",
     )
     add_body_paragraph(
         doc,
-        "Interpretability also requires restraint. Random forest impurity importance can favor variables that offer many split opportunities, and the 561 engineered predictors are heavily correlated. A permutation-based analysis on held-out participants or grouped feature ablation would provide stronger evidence about which sensor families are necessary. Future work should compare reduced feature sets, tune regularization and tree depth within subject-grouped validation, calibrate the winning classifier, and evaluate external or free-living data. A clinically oriented extension would also define the consequence of each error type and involve domain experts before deployment.",
+        "Interpretability also requires restraint. Random forest impurity importance can favor variables that offer many split opportunities, and the 561 engineered predictors are heavily correlated. A permutation-based analysis on held-out participants or grouped feature ablation would provide stronger evidence about which sensor families are necessary. Future work should tune random forest depth and leaf size, repeat or nest participant-grouped validation, compare reduced feature sets, calibrate the winning classifier, and evaluate external or free-living data. A clinically oriented extension would also define the consequence of each error type and involve domain experts before deployment.",
     )
 
     add_heading(doc, "Conclusion")
     add_body_paragraph(
         doc,
-        "This project demonstrates that engineered smartphone inertial features can support accurate six-class activity recognition on unseen participants in the UCI HAR benchmark. Linear SVM was the best tested classifier at 96.20% accuracy and 0.9626 macro F1, while logistic regression offered a close and simpler alternative. Sitting-versus-standing confusion remains the primary supervised weakness. K-means found meaningful but incomplete structure, showing that labels provide information that centroid-based clustering cannot recover on its own. Gravity and orientation features were most prominent in the random forest interpretation. Taken together, the results support smartphone HAR as a promising technical foundation for wellness and rehabilitation analytics, but broader populations, natural phone placement, external validation, calibration, and privacy analysis are required before medical or operational deployment.",
+        "This project demonstrates that engineered smartphone inertial features can support accurate six-class activity recognition on unseen participants in the UCI HAR benchmark. Five-fold participant-grouped tuning selected LinearSVC with C = 0.1 as the final model. It achieved 96.20% accuracy and 0.9629 macro F1, a small improvement over the 0.9626 baseline that confirms the initial configuration was already strong. Sitting-versus-standing confusion remains the primary supervised weakness. K-means found meaningful but incomplete structure, showing that labels provide information that centroid-based clustering cannot recover on its own. Gravity and orientation features were most prominent in the random forest interpretation. Taken together, the results support smartphone HAR as a promising technical foundation for wellness and rehabilitation analytics, but broader populations, natural phone placement, external validation, calibration, and privacy analysis are required before medical or operational deployment.",
     )
 
     doc.add_page_break()
